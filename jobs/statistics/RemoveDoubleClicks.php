@@ -19,9 +19,8 @@ namespace PKP\jobs\statistics;
 use APP\statistics\StatisticsHelper;
 use APP\statistics\TemporaryTotalsDAO;
 use PKP\db\DAORegistry;
-use PKP\jobs\BaseJob;
 
-class RemoveDoubleClicks extends BaseJob
+class RemoveDoubleClicks extends UsageStatsJob
 {
     public int $timeout = 600;
 

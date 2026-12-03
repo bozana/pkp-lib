@@ -171,4 +171,43 @@ class PKPStatsGeoService
         $statsQB = new StatsGeoQueryBuilder();
         $statsQB->addMonthlyMetrics($month);
     }
+
+    /**
+     * Compile the monthly usage metrics of a month from its daily usage metrics.
+     * Without daily metrics, e.g. when they were already deleted, the existing monthly metrics are kept.
+     *
+     * @param string $month Month in the form YYYYMM
+     */
+    public function compileMonthlyMetrics(string $month): void
+    {
+        $statsQB = new StatsGeoQueryBuilder();
+        $statsQB->compileMonthlyMetrics($month);
+    }
+
+    /**
+     * Delete the daily usage metrics of a month, but only if the monthly usage metrics were compiled from them.
+     * Otherwise they are needed to compile the monthly usage metrics again.
+     *
+     * @param string $month Month in the form YYYYMM
+     *
+     * @return bool False if the daily usage metrics are kept because they differ from the monthly ones
+     */
+    public function deleteCompiledDailyMetrics(string $month): bool
+    {
+        $statsQB = new StatsGeoQueryBuilder();
+        return $statsQB->deleteCompiledDailyMetrics($month);
+    }
+
+    /**
+     * Get the months that have daily usage metrics before the given date
+     *
+     * @param string $date Date in the form YYYY-MM-DD
+     *
+     * @return string[] Months in the form YYYYMM
+     */
+    public function getDailyMetricsMonthsBefore(string $date): array
+    {
+        $statsQB = new StatsGeoQueryBuilder();
+        return $statsQB->getDailyMetricsMonthsBefore($date);
+    }
 }

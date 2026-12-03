@@ -20,6 +20,7 @@ use PKP\config\Config;
 use PKP\core\PKPContainer;
 use PKP\plugins\interfaces\HasTaskScheduler;
 use PKP\plugins\PluginRegistry;
+use PKP\task\DeleteCompiledDailyUsageStats;
 use PKP\task\ProcessQueueJobs;
 use PKP\task\RemoveExpiredInvitations;
 use PKP\task\RemoveFailedJobs;
@@ -120,6 +121,13 @@ abstract class PKPScheduler
             ->call(fn () => (new UpdateRorRegistryDataset())->execute())
             ->monthly()
             ->name(UpdateRorRegistryDataset::class)
+            ->withoutOverlapping();
+
+        $this
+            ->schedule
+            ->call(fn () => (new DeleteCompiledDailyUsageStats())->execute())
+            ->monthly()
+            ->name(DeleteCompiledDailyUsageStats::class)
             ->withoutOverlapping();
 
         // We only load all plugins and register their scheduled tasks when running under the CLI

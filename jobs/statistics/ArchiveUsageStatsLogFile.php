@@ -20,11 +20,10 @@ use APP\statistics\StatisticsHelper;
 use Exception;
 use PKP\file\FileManager;
 use PKP\job\exceptions\JobException;
-use PKP\jobs\BaseJob;
 use PKP\site\Site;
 use PKP\task\FileLoader;
 
-class ArchiveUsageStatsLogFile extends BaseJob
+class ArchiveUsageStatsLogFile extends UsageStatsJob
 {
     /**
      * The load ID = usage stats log file name

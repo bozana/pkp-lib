@@ -161,4 +161,103 @@ abstract class PKPStatsQueryBuilder
         }
         return $selectColumns;
     }
+
+    /**
+     * Get the first day of the month and the first day of the next month
+     *
+     * @param string $month Month in the form YYYYMM
+     *
+     * @return string[] Dates in the form YYYY-MM-DD
+     */
+    protected function getMonthDateRange(string $month): array
+    {
+        $firstDay = date('Y-m-d', strtotime($month . '01'));
+        return [$firstDay, date('Y-m-d', strtotime($firstDay . ' +1 month'))];
+    }
+
+    /**
+     * Do daily metrics exist in the table for the given month
+     *
+     * @param string $month Month in the form YYYYMM
+     */
+    protected function dailyRowsExist(string $dailyTable, string $month): bool
+    {
+        [$firstDay, $nextMonthFirstDay] = $this->getMonthDateRange($month);
+        return DB::table($dailyTable)
+            ->where('date', '>=', $firstDay)
+            ->where('date', '<', $nextMonthFirstDay)
+            ->exists();
+    }
+
+    /**
+     * Get the months of the daily metrics in the table before the given date
+     *
+     * @param string $date Date in the form YYYY-MM-DD
+     *
+     * @return string[] Months in the form YYYYMM
+     */
+    protected function getDailyRowsMonthsBefore(string $dailyTable, string $date): array
+    {
+        return DB::table($dailyTable)
+            ->where('date', '<', $date)
+            ->distinct()
+            ->pluck('date')
+            ->map(fn (string $day) => date('Ym', strtotime($day)))
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Are the sums of the metrics columns of the month the same in the daily and in the monthly table,
+     * i.e. were the monthly metrics compiled from exactly these daily metrics
+     *
+     * @param string[] $columns The metrics columns
+     * @param string $month Month in the form YYYYMM
+     */
+    protected function dailyRowsMatchMonthly(string $dailyTable, string $monthlyTable, array $columns, string $month): bool
+    {
+        [$firstDay, $nextMonthFirstDay] = $this->getMonthDateRange($month);
+        $sums = implode(', ', array_map(fn (string $column) => "COALESCE(SUM({$column}), 0) AS {$column}", $columns));
+        $daily = DB::table($dailyTable)
+            ->selectRaw($sums)
+            ->where('date', '>=', $firstDay)
+            ->where('date', '<', $nextMonthFirstDay)
+            ->first();
+        $monthly = DB::table($monthlyTable)
+            ->selectRaw($sums)
+            ->where('month', $month)
+            ->first();
+        foreach ($columns as $column) {
+            if ((int) $daily->{$column} !== (int) $monthly->{$column}) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Delete the daily metrics of the month from the table,
+     * one log file (load ID) at a time, so that each delete uses the load ID index.
+     * Call it in a transaction, so that a month is deleted from all daily tables or from none.
+     *
+     * @param string $month Month in the form YYYYMM
+     */
+    protected function deleteDailyRowsOfMonth(string $dailyTable, string $month): void
+    {
+        [$firstDay, $nextMonthFirstDay] = $this->getMonthDateRange($month);
+        $loadIds = DB::table($dailyTable)
+            ->where('date', '>=', $firstDay)
+            ->where('date', '<', $nextMonthFirstDay)
+            ->distinct()
+            ->pluck('load_id');
+        foreach ($loadIds as $loadId) {
+            DB::table($dailyTable)
+                ->where('load_id', $loadId)
+                ->where('date', '>=', $firstDay)
+                ->where('date', '<', $nextMonthFirstDay)
+                ->delete();
+        }
+    }
 }

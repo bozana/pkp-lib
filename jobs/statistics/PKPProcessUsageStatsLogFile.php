@@ -21,11 +21,10 @@ use DateTime;
 use Exception;
 use PKP\core\Core;
 use PKP\job\exceptions\JobException;
-use PKP\jobs\BaseJob;
 use PKP\task\FileLoader;
 use SplFileObject;
 
-abstract class PKPProcessUsageStatsLogFile extends BaseJob
+abstract class PKPProcessUsageStatsLogFile extends UsageStatsJob
 {
     public int $timeout = 600;
 

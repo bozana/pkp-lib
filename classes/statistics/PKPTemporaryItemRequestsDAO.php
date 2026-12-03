@@ -17,11 +17,12 @@
 namespace PKP\statistics;
 
 use APP\core\Application;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
 use PKP\config\Config;
 use PKP\db\DAORegistry;
 
-class PKPTemporaryItemRequestsDAO
+class PKPTemporaryItemRequestsDAO extends PKPTemporaryRecordsDAO
 {
     /**
      * The name of the table.
@@ -82,41 +83,19 @@ class PKPTemporaryItemRequestsDAO
      */
     public function compileUniqueClicks(string $loadId): void
     {
-        if (substr(Config::getVar('database', 'driver'), 0, strlen('postgres')) === 'postgres') {
-            DB::statement(
-                "
-                DELETE FROM {$this->table} usur
-                WHERE EXISTS (
-                    SELECT * FROM (
-                        SELECT 1 FROM {$this->table} usurt
-                        WHERE usur.load_id = ? AND usurt.load_id = usur.load_id AND
-                        usurt.context_id = usur.context_id AND
-                        usurt.ip = usur.ip AND
-                        usurt.user_agent = usur.user_agent AND
-                        usurt.submission_id = usur.submission_id AND
-                        EXTRACT(HOUR FROM usurt.date) = EXTRACT(HOUR FROM usur.date) AND
-                        usur.line_number < usurt.line_number
-                    ) AS tmp
-                )
-                ",
-                [$loadId]
-            );
-        } else {
-            DB::statement(
-                "
-                DELETE FROM usur USING {$this->table} usur
-                INNER JOIN {$this->table} usurt ON (
-                    usurt.load_id = usur.load_id AND
-                    usurt.context_id = usur.context_id AND
-                    usurt.ip = usur.ip AND
-                    usurt.user_agent = usur.user_agent AND
-                    usurt.submission_id = usur.submission_id
-                )
-                WHERE usur.load_id = ? AND TIMESTAMPDIFF(HOUR, usur.date, usurt.date) = 0 AND usur.line_number < usurt.line_number
-                ",
-                [$loadId]
-            );
-        }
+        $this->analyzeTable();
+        DB::table("{$this->table} as usur")
+            ->join("{$this->table} as usurt", function (JoinClause $join) {
+                $join->on('usurt.load_id', '=', 'usur.load_id')
+                    ->on('usurt.context_id', '=', 'usur.context_id')
+                    ->on('usurt.ip', '=', 'usur.ip')
+                    ->on('usurt.user_agent', '=', 'usur.user_agent')
+                    ->on('usurt.submission_id', '=', 'usur.submission_id')
+                    ->on('usurt.line_number', '>', 'usur.line_number');
+            })
+            ->where('usur.load_id', '=', $loadId)
+            ->whereRaw($this->getSameHourCondition('usur.date', 'usurt.date'))
+            ->delete();
     }
 
     /**

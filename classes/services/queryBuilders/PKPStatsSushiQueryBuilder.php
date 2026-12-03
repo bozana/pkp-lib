@@ -200,6 +200,67 @@ class PKPStatsSushiQueryBuilder extends PKPStatsQueryBuilder
     }
 
     /**
+     * Compile the monthly usage metrics of a month from its daily usage metrics.
+     * Without daily metrics, e.g. when they were already deleted, the existing monthly metrics are kept.
+     *
+     * @param string $month Month in the form YYYYMM
+     */
+    public function compileMonthlyMetrics(string $month): void
+    {
+        if (!$this->dailyRowsExist('metrics_counter_submission_daily', $month)) {
+            return;
+        }
+        // If the job stops in between, the old monthly metrics remain
+        DB::transaction(function () use ($month) {
+            $this->deleteMonthlyMetrics($month);
+            $this->addMonthlyMetrics($month);
+        });
+    }
+
+    /**
+     * Delete the daily usage metrics of a month, but only if the monthly usage metrics were compiled from them.
+     * Otherwise they are needed to compile the monthly usage metrics again.
+     *
+     * @param string $month Month in the form YYYYMM
+     *
+     * @return bool False if the daily usage metrics are kept because they differ from the monthly ones
+     */
+    public function deleteCompiledDailyMetrics(string $month): bool
+    {
+        if (!$this->dailyRowsExist('metrics_counter_submission_daily', $month) &&
+            !$this->dailyRowsExist('metrics_counter_submission_institution_daily', $month)) {
+            return true;
+        }
+        $counterMetricsColumns = StatisticsHelper::getCounterMetricsColumns();
+        if (!$this->dailyRowsMatchMonthly('metrics_counter_submission_daily', 'metrics_counter_submission_monthly', $counterMetricsColumns, $month) ||
+            !$this->dailyRowsMatchMonthly('metrics_counter_submission_institution_daily', 'metrics_counter_submission_institution_monthly', $counterMetricsColumns, $month)) {
+            return false;
+        }
+        DB::transaction(function () use ($month) {
+            $this->deleteDailyRowsOfMonth('metrics_counter_submission_daily', $month);
+            $this->deleteDailyRowsOfMonth('metrics_counter_submission_institution_daily', $month);
+        });
+        return true;
+    }
+
+    /**
+     * Get the months that have daily usage metrics before the given date
+     *
+     * @param string $date Date in the form YYYY-MM-DD
+     *
+     * @return string[] Months in the form YYYYMM
+     */
+    public function getDailyMetricsMonthsBefore(string $date): array
+    {
+        $months = array_unique(array_merge(
+            $this->getDailyRowsMonthsBefore('metrics_counter_submission_daily', $date),
+            $this->getDailyRowsMonthsBefore('metrics_counter_submission_institution_daily', $date)
+        ));
+        sort($months);
+        return $months;
+    }
+
+    /**
      * Delete monthly usage metrics for a month
      *
      * @param string $month Month in the form YYYYMM

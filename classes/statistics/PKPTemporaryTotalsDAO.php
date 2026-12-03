@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
 use PKP\config\Config;
 use PKP\db\DAORegistry;
 
-abstract class PKPTemporaryTotalsDAO
+abstract class PKPTemporaryTotalsDAO extends PKPTemporaryRecordsDAO
 {
     /**
      * The name of the table. This table contains all usage events.
@@ -79,6 +79,15 @@ abstract class PKPTemporaryTotalsDAO
     }
 
     /**
+     * Check if there are temporary records for the passed load id.
+     * All usage events of a log file are in this table.
+     */
+    public function hasRecords(string $loadId): bool
+    {
+        return DB::table($this->table)->where('load_id', '=', $loadId)->exists();
+    }
+
+    /**
      * Remove Double Clicks according to COUNTER guidelines
      * Remove the potential of over-counting which could occur when a user clicks the same link multiple times.
      * Double-clicks, i.e. two clicks in succession, on a link by the same user within a 30-second period MUST be counted as one action.
@@ -89,6 +98,7 @@ abstract class PKPTemporaryTotalsDAO
      */
     public function removeDoubleClicks(string $loadId, int $counterDoubleClickTimeFilter): void
     {
+        $this->analyzeTable();
         if (substr(Config::getVar('database', 'driver'), 0, strlen('postgres')) === 'postgres') {
             DB::statement(
                 "
@@ -100,7 +110,7 @@ abstract class PKPTemporaryTotalsDAO
                         ustt.context_id = ust.context_id AND
                         ustt.ip = ust.ip AND ustt.user_agent = ust.user_agent AND ustt.canonical_url = ust.canonical_url AND
                         EXTRACT(EPOCH FROM (ustt.date - ust.date)) < ? AND
-                        EXTRACT(EPOCH FROM (ustt.date - ust.date)) > 0 AND
+                        EXTRACT(EPOCH FROM (ustt.date - ust.date)) >= 0 AND
                         ust.line_number < ustt.line_number) AS tmp
                 )
                 ",
@@ -119,7 +129,7 @@ abstract class PKPTemporaryTotalsDAO
                 )
                 WHERE ust.load_id = ? AND
                     TIMESTAMPDIFF(SECOND, ust.date, ustt.date) < ? AND
-                    TIMESTAMPDIFF(SECOND, ust.date, ustt.date) > 0 AND
+                    TIMESTAMPDIFF(SECOND, ust.date, ustt.date) >= 0 AND
                     ust.line_number < ustt.line_number
                 ",
                 [$loadId, $counterDoubleClickTimeFilter]

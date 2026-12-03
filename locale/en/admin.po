@@ -974,6 +974,9 @@ msgstr "Run the worker deamon for test queue"
 msgid "admin.scheduledTask.removeExpiredInvitations"
 msgstr "Dispatch a job to automatically remove expired Invitations"
 
+msgid "admin.scheduledTask.deleteCompiledDailyUsageStats"
+msgstr "Delete the daily usage statistics that are no longer needed"
+
 msgid "admin.settings.statistics.sushiPlatform.isSiteSushiPlatform"
 msgstr "Use the site as the platform for all journals."
 

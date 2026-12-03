@@ -21,6 +21,7 @@ use APP\statistics\StatisticsHelper;
 use Illuminate\Support\Facades\Bus;
 use PKP\file\FileManager;
 use PKP\jobs\statistics\CompileMonthlyMetrics;
+use PKP\jobs\statistics\DeleteCompiledDailyMetrics;
 use PKP\scheduledTask\ScheduledTaskHelper;
 use PKP\site\Site;
 use Throwable;
@@ -113,9 +114,14 @@ abstract class PKPUsageStatsLoader extends FileLoader
             $jobsPerFile = $this->getFileJobs($filePath, $site);
             $jobs = array_merge($jobs, $jobsPerFile);
         }
+        $lastMonth = date('Ym', strtotime('first day of last month'));
         foreach ($this->months as $month) {
             $compileMonthlyMetricsJob = new CompileMonthlyMetrics($month, $site);
             $jobs = array_merge($jobs, [$compileMonthlyMetricsJob]);
+            // Only for a reprocessed older month: the current and last month still get daily usage stats
+            if ($month < $lastMonth) {
+                $jobs[] = new DeleteCompiledDailyMetrics($month, $site);
+            }
         }
         // Bus::chain() cannot accept an empty array
         if (!empty($jobs)) {
